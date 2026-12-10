@@ -1,10 +1,266 @@
+<#noparse>
+// ---------------------------------------------------------------------------
+// Network profile
+// ---------------------------------------------------------------------------
+// One decision per build. The profile selected here drives the build-plugin
+// repositories below and the project dependency repositories further down, so a
+// plugin and its dependencies never resolve from different sources.
+//
+// Priority, highest first:
+//   Gradle property mcreatorMavenMirror
+//   Gradle property networkProfile
+//   environment variable MCREATOR_MAVEN_MIRROR
+//   environment variable MCREATOR_NETWORK_PROFILE
+//   auto
+//
+// Values: auto, official, cn, ru. Aliases: public -> official, china -> cn,
+// russia -> ru, mirrors -> auto.
+//
+// auto probes the official endpoints with a real metadata request, caches the
+// answer for 30 minutes under <GRADLE_USER_HOME>/caches/<generator id>/ and only
+// switches to a regional mirror when an official endpoint does not answer with
+// Maven content. Forced profiles never probe and never touch the cache.
 pluginManagement {
-    repositories {
-        maven {
-            name = 'Fabric'
-            url = 'https://maven.fabricmc.net/'
+    def acceptedProfiles = ['auto', 'official', 'cn', 'ru']
+    def profileAliases = [public: 'official', china: 'cn', russia: 'ru', mirrors: 'auto']
+    def cacheTtlMillis = 30L * 60L * 1000L
+
+    def normalize = { String raw ->
+        if (raw == null) {
+            return null
         }
-        mavenCentral()
+        def value = raw.trim().toLowerCase(Locale.ROOT)
+        if (value.isEmpty()) {
+            return null
+        }
+        if (profileAliases.containsKey(value)) {
+            return profileAliases[value]
+        }
+        if (!acceptedProfiles.contains(value)) {
+            throw new GradleException('Unknown network profile ' + value + '. Accepted values: ' +
+                    acceptedProfiles.join(', ') + '; aliases: ' + profileAliases.keySet().join(', ') + '.')
+        }
+        return value
+    }
+
+    // A real metadata document proves the endpoint serves Maven content. A portal,
+    // login or geo-block page usually answers with HTML and a successful status.
+    def probe = { String url ->
+        def connection = null
+        def stream = null
+        long start = System.currentTimeMillis()
+        try {
+            connection = (java.net.HttpURLConnection) new URL(url).openConnection()
+            connection.connectTimeout = 2000
+            connection.readTimeout = 2000
+            connection.instanceFollowRedirects = true
+            connection.requestMethod = 'GET'
+            connection.setRequestProperty('Accept-Encoding', 'identity')
+            connection.setRequestProperty('Range', 'bytes=0-255')
+            int status = connection.responseCode
+            if (status < 200 || status >= 400) {
+                return null
+            }
+            stream = connection.inputStream
+            byte[] buffer = new byte[256]
+            int read = stream.read(buffer)
+            if (read <= 0) {
+                return null
+            }
+            String prefix = new String(buffer, 0, read, 'UTF-8').trim().toLowerCase(Locale.ROOT)
+            if (prefix.startsWith('<!doctype html') || prefix.startsWith('<html')) {
+                return null
+            }
+            return System.currentTimeMillis() - start
+        } catch (Throwable ignored) {
+            return null
+        } finally {
+            try {
+                if (stream != null) {
+                    stream.close()
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (connection != null) {
+                    connection.disconnect()
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    def cacheDirectory = new File(gradle.gradleUserHomeDir, 'caches/generator-fabric-26.1.2')
+    def cacheFile = new File(cacheDirectory, 'network-profile.properties')
+
+    def readCache = {
+        try {
+            if (!cacheFile.isFile()) {
+                return null
+            }
+            def cached = new Properties()
+            cacheFile.withInputStream { cached.load(it) }
+            def stored = normalize(cached.getProperty('profile'))
+            def stamp = Long.parseLong(cached.getProperty('timestamp', '0'))
+            if (stored == null || stored == 'auto') {
+                return null
+            }
+            if (System.currentTimeMillis() - stamp > cacheTtlMillis) {
+                return null
+            }
+            return stored
+        } catch (Throwable ignored) {
+            return null
+        }
+    }
+
+    def writeCache = { String selected ->
+        try {
+            cacheDirectory.mkdirs()
+            def stored = new Properties()
+            stored.setProperty('profile', selected)
+            stored.setProperty('timestamp', String.valueOf(System.currentTimeMillis()))
+            cacheFile.withOutputStream { stored.store(it, 'Minecraft generator network profile') }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // Version-independent metadata documents: they exist in every release of the
+    // repository and do not depend on the Minecraft or loader version.
+    def officialProbes = [
+            'https://maven.fabricmc.net/net/fabricmc/fabric-loader/maven-metadata.xml',
+            'https://repo.maven.apache.org/maven2/org/slf4j/slf4j-api/maven-metadata.xml'
+    ]
+    def regionalCandidates = [
+            cn: [
+                    [name: 'aliyun', probe: 'https://maven.aliyun.com/repository/public/org/slf4j/slf4j-api/maven-metadata.xml'],
+                    [name: 'bmclapi', probe: 'https://bmclapi2.bangbang93.com/maven/com/mojang/brigadier/maven-metadata.xml']
+            ],
+            ru: [
+                    [name: 'gitverse', probe: 'https://mvn-mirror.gitverse.ru/org/slf4j/slf4j-api/maven-metadata.xml'],
+                    [name: 'google', probe: 'https://maven-central.storage-download.googleapis.com/maven2/org/slf4j/slf4j-api/maven-metadata.xml']
+            ]
+    ]
+
+    def requested = normalize(gradle.startParameter.projectProperties['mcreatorMavenMirror'])
+    if (requested == null) {
+        requested = normalize(gradle.startParameter.projectProperties['networkProfile'])
+    }
+    if (requested == null) {
+        requested = normalize(System.getenv('MCREATOR_MAVEN_MIRROR'))
+    }
+    if (requested == null) {
+        requested = normalize(System.getenv('MCREATOR_NETWORK_PROFILE'))
+    }
+
+    def selectedProfile
+    def selectedSource
+    if (requested != null && requested != 'auto') {
+        selectedProfile = requested
+        selectedSource = 'forced'
+    } else {
+        def cached = readCache()
+        if (cached != null) {
+            selectedProfile = cached
+            selectedSource = 'cached'
+        } else {
+            def officialReachable = true
+            for (String endpoint : officialProbes) {
+                if (probe(endpoint) == null) {
+                    officialReachable = false
+                    break
+                }
+            }
+            if (officialReachable) {
+                selectedProfile = 'official'
+                selectedSource = 'probed'
+            } else {
+                def bestCandidate = null
+                long bestLatency = Long.MAX_VALUE
+                regionalCandidates.each { String candidateProfile, List candidates ->
+                    candidates.each { candidate ->
+                        def latency = probe(candidate.probe)
+                        if (latency != null && latency < bestLatency) {
+                            bestLatency = latency
+                            bestCandidate = candidateProfile
+                        }
+                    }
+                }
+                if (bestCandidate == null) {
+                    selectedProfile = 'official'
+                    selectedSource = 'fallback'
+                } else {
+                    selectedProfile = bestCandidate
+                    selectedSource = 'probed'
+                }
+            }
+            writeCache(selectedProfile)
+        }
+    }
+
+    settings.ext.networkProfile = selectedProfile
+    settings.ext.networkProfileSource = selectedSource
+    gradle.ext.networkProfile = selectedProfile
+    gradle.ext.networkProfileSource = selectedSource
+    println('[network] profile=' + selectedProfile + ' (' + selectedSource + ')')
+
+    // Layer 1: build plugins only.
+    repositories {
+        if (selectedProfile == 'cn') {
+            maven { name = 'AliyunGradlePlugin'; url = 'https://maven.aliyun.com/repository/gradle-plugin' }
+            maven { name = 'AliyunPublic'; url = 'https://maven.aliyun.com/repository/public' }
+            maven { name = 'TencentPublic'; url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+            maven { name = 'HuaweiPublic'; url = 'https://repo.huaweicloud.com/repository/maven/' }
+        }
+        if (selectedProfile == 'ru') {
+            maven { name = 'GitVerseCentral'; url = 'https://mvn-mirror.gitverse.ru' }
+            maven { name = 'GoogleCentral'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        }
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
         gradlePluginPortal()
+        mavenCentral()
     }
 }
+
+// Layer 2: project dependencies. The order follows the same single decision.
+// official keeps the previous behaviour, where the build plugin may arrange the
+// project repositories; a regional profile makes these settings repositories
+// authoritative so the mirror order cannot be re-sorted by the plugin.
+dependencyResolutionManagement {
+    def networkProfile = settings.ext.networkProfile.toString()
+    def networkProfileSource = settings.ext.networkProfileSource.toString()
+    def probedRegional = networkProfileSource == 'probed' &&
+            (networkProfile == 'cn' || networkProfile == 'ru')
+
+    repositoriesMode.set(networkProfile == 'official'
+            ? org.gradle.api.initialization.resolve.RepositoriesMode.PREFER_PROJECT
+            : org.gradle.api.initialization.resolve.RepositoriesMode.PREFER_SETTINGS)
+
+    repositories {
+        if (networkProfile == 'cn') {
+            // Forced regional order: the mirror the user asked for first, the
+            // Minecraft CDN next, the official repositories last.
+            if (!probedRegional) {
+                maven { name = 'AliyunPublic'; url = 'https://maven.aliyun.com/repository/public' }
+                maven { name = 'TencentPublic'; url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+                maven { name = 'HuaweiPublic'; url = 'https://repo.huaweicloud.com/repository/maven/' }
+            }
+            maven { name = 'BMCLAPI'; url = 'https://bmclapi2.bangbang93.com/maven' }
+            if (probedRegional) {
+                // Probed order: the dedicated Minecraft CDN first, generic mirrors after it.
+                maven { name = 'AliyunPublic'; url = 'https://maven.aliyun.com/repository/public' }
+                maven { name = 'TencentPublic'; url = 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+                maven { name = 'HuaweiPublic'; url = 'https://repo.huaweicloud.com/repository/maven/' }
+            }
+        }
+        if (networkProfile == 'ru') {
+            maven { name = 'GitVerseCentral'; url = 'https://mvn-mirror.gitverse.ru' }
+            maven { name = 'GoogleCentral'; url = 'https://maven-central.storage-download.googleapis.com/maven2/' }
+        }
+        // Official fallback, always last.
+        maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+        maven { name = 'MojangLibraries'; url = 'https://libraries.minecraft.net/' }
+        mavenCentral()
+    }
+}
+</#noparse>

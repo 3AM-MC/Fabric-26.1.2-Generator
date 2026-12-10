@@ -8,21 +8,20 @@ version = pluginVersion
 // The plugin identifier is the single source for the archive name and for the install filter.
 def pluginId = "generator-fabric-${mcVersion}"
 
-// MCreator version long value: <year><minor padded to three digits><build number>.
-// 2026.3.48716 becomes 202600348716.
-def supportedVersion = {
+// MCreator version numbering, see net.mcreator.util.MCreatorVersionNumber:
+//   majorlong   = <year><minor padded to three digits>         2026.3 -> 2026003
+//   versionlong = majorlong * 10^5 + <build number>           48716  -> 202600348716
+// Plugin#isCompatible() accepts a release build when either value is published, so the archive keeps
+// both: every official patch build of the 2026.3 line matches through supportedVersionMajor, and the
+// exact build that was tested matches through supportedVersion (the only value snapshot builds accept).
+def supportedVersionParts = {
     def parts = mcreatorVersion.split('\\.')
     def major = parts[0] + parts[1].padLeft(3, '0')
-    if (parts.length == 2)
-        return major
-    return major + parts[2]
+    def build = parts.length > 2 ? parts[2] : ''
+    return [major: major, exact: major + build, build: build]
 }()
-
-// MCreator installation folder name: the major version without dots, for example 2026.3 -> MCreator20263.
-def mcreatorInstallName = {
-    def parts = mcreatorVersion.split('\\.')
-    return 'MCreator' + parts[0] + parts[1]
-}()
+def supportedVersionMajor = supportedVersionParts.major
+def supportedVersion = supportedVersionParts.exact
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
@@ -32,7 +31,8 @@ tasks.named('processResources') {
                 mcVersion: mcVersion,
                 mcreatorVersion: mcreatorVersion,
                 pluginVersion: pluginVersion,
-                supportedVersion: supportedVersion
+                supportedVersion: supportedVersion,
+                supportedVersionMajor: supportedVersionMajor
         )
     }
 }
@@ -64,44 +64,6 @@ tasks.register('exportPlugin', Copy) {
     include "${pluginId}.zip"
 }
 
-// Auto-install target: <workspace_root>/apps/<MCreator version without dots>/plugins.
-// The path is derived from the checked out workspace layout, so no absolute path is committed.
-def mcreatorPluginsDir = {
-    def override = findProperty('mcreatorPluginsDir')
-    if (override != null && !override.toString().trim().isEmpty())
-        return file(override)
-
-    def workspaceRoot = rootDir.parentFile
-    return new File(new File(new File(workspaceRoot, 'apps'), mcreatorInstallName), 'plugins')
-}()
-
-tasks.register('installPlugin', Copy) {
-    group = 'mcreator_plugins'
-    description = 'Installs the built plugin archive into the local MCreator installation.'
-    dependsOn tasks.named('jar')
-    onlyIf { mcreatorPluginsDir.isDirectory() }
-    from(layout.buildDirectory.dir('libs')) {
-        include "${pluginId}.zip"
-    }
-    into(mcreatorPluginsDir)
-}
-
-// QA archive target, registered only when the archive directory is supplied on the command line:
-// gradlew build -PqaArchiveDir=<directory>. The directory itself is never stored in the sources.
-def qaArchiveDir = findProperty('qaArchiveDir')
-if (qaArchiveDir != null && !qaArchiveDir.toString().trim().isEmpty()) {
-    tasks.register('archivePlugin', Copy) {
-        group = 'mcreator_plugins'
-        description = 'Stores the built plugin archive in the supplied QA archive directory.'
-        dependsOn tasks.named('jar')
-        from(layout.buildDirectory.dir('libs')) {
-            include "${pluginId}.zip"
-        }
-        into(file(qaArchiveDir))
-    }
-}
-
 tasks.build {
     dependsOn tasks.named('buildPlugin')
-    finalizedBy tasks.named('installPlugin')
 }
