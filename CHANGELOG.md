@@ -2,12 +2,12 @@
 
 All notable changes to the Fabric 26.1.2 generator are recorded in this file.
 
-## 2026.3-1.0.8.1987-beta
+## 2026.3-1.0.8.1981-beta
 
 ### Changes
 
-- The revision field now carries the cumulative number of source changes since the plugin's first commit instead of a per-session count, so it no longer contradicts the delivery patch. `build-number.txt` stores the counter, and `dsh_docs/tools/bump-version.ps1` keeps the counter and `pluginVersion` in step (`-Sync` recounts, `-NewDelivery` bumps only the patch, `-Revision` corrects by hand).
-- The recount uses the same basis as the Fabric 1.20.1 generator: non-documentation entries reported by `git log --numstat`, plus the entries still uncommitted. Validation asserts `build-number.txt` matches the revision in `pluginVersion`.
+- The revision field now carries the cumulative number of source changes since the plugin's first commit instead of a per-session count, so it no longer contradicts the delivery patch. `build-number.txt` stores the counter, and the workspace tool `dsh_docs/tools/count-revision.ps1` keeps it in step with `pluginVersion` (no argument reports, `-Write` recounts, `-NewDelivery` bumps only the patch, `-Revision` corrects by hand, `-Check` fails on drift).
+- The count follows the generator standard 2.3: every source file a commit touches counts once, while `docs/`, `user_docs/`, `dsh_docs/`, every `*.md`, `LICENSE`, `gradle.properties` and `build-number.txt` are excluded so documentation edits and writing the number back cannot move it. Validation runs `count-revision.ps1 -Check` and asserts `build-number.txt` matches the revision in `pluginVersion`.
 
 ### Fixes
 
