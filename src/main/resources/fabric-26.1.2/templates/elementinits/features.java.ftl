@@ -40,7 +40,6 @@ package ${package}.init;
 public class ${JavaModName}Features {
 
 	public static void load() {
-		<#-- 1. Alle Feature-Elemente -->
 		<#list w.getElementsOfType("feature") as featureElement>
 			<#assign feature = featureElement.getGeneratableElement()>
 			<#if feature.hasGenerationConditions()>
@@ -55,7 +54,6 @@ public class ${JavaModName}Features {
 			</#if>
 		</#list>
 
-		<#-- 2. Custom StructureFeature für .nbt-Strukturen -->
 		<#if hasStructureFeatureClass>
 			register("structure_feature", new StructureFeature(StructureFeatureConfiguration.CODEC));
 		</#if>
@@ -72,7 +70,6 @@ public class ${JavaModName}Features {
 			</#if>
 		</#list>
 
-		<#-- 4. Alle Pflanzen mit Weltgenerierung -->
 		<#list w.getElementsOfType("plant") as plantElement>
 			<#assign plant = plantElement.getGeneratableElement()>
 			<#if (plant.generateFeature!false) || (plant.hasGenerationConditions?? && plant.hasGenerationConditions())>
