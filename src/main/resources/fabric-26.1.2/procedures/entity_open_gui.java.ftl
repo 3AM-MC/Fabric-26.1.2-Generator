@@ -13,8 +13,13 @@ if(${input$entity} instanceof ServerPlayer _ent) {
 		}
 
 		@Override public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
-			return new ${(field$guiname)}Menu(id, inventory, new FriendlyByteBuf(Unpooled.buffer()).writeBlockPos(_bpos));
+			FriendlyByteBuf _buf = new FriendlyByteBuf(Unpooled.buffer()).writeBlockPos(_bpos);
+			if (_ent.level().getBlockEntity(_bpos) instanceof net.minecraft.world.Container _container) {
+				return new ${(field$guiname)}Menu(id, inventory, _container, _buf);
+			}
+			return new ${(field$guiname)}Menu(id, inventory, _buf);
 		}
+
 
 	});
 }
