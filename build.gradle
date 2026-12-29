@@ -26,6 +26,8 @@ def supportedVersion = supportedVersionParts.exact
 java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 tasks.named('processResources') {
+    // The license ships at the archive root from a single source of truth.
+    from('LICENSE')
     filesMatching('plugin.json') {
         expand(
                 mcVersion: mcVersion,
@@ -38,15 +40,23 @@ tasks.named('processResources') {
 }
 
 tasks.jar {
+    // The plain JAR adds META-INF/MANIFEST.MF, which is not part of the generator archive contract.
+    enabled = false
+}
+
+tasks.register('pluginArchive', Zip) {
+    group = 'build'
+    description = 'Packages the MCreator plugin archive with runtime resources at its root.'
     archiveFileName.set("${pluginId}.zip")
-    // The jar is the MCreator plugin archive: resources are placed at the ZIP root.
+    destinationDirectory.set(layout.buildDirectory.dir('libs'))
+    from(sourceSets.main.output)
     duplicatesStrategy = DuplicatesStrategy.FAIL
 }
 
 tasks.register('buildPlugin') {
     group = 'build'
     description = 'Builds the MCreator Fabric 26.1.2 generator plugin archive.'
-    dependsOn tasks.named('jar')
+    dependsOn tasks.named('pluginArchive')
 }
 
 tasks.register('packagePlugin') {
@@ -58,7 +68,7 @@ tasks.register('packagePlugin') {
 tasks.register('exportPlugin', Copy) {
     group = 'mcreator_plugins'
     description = 'Copies the built plugin archive to the build directory root.'
-    dependsOn tasks.named('jar')
+    dependsOn tasks.named('pluginArchive')
     from(layout.buildDirectory.dir('libs'))
     into(layout.buildDirectory)
     include "${pluginId}.zip"

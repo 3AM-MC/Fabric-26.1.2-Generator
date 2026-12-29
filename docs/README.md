@@ -16,7 +16,7 @@ generator archive.
 | MCreator | 2026.3 official releases (any patch build of `2026003`) |
 | Minecraft | 26.1.2 |
 | Fabric Loader | 0.20.1 |
-| Fabric API | 0.155.3 (`0.155.3+26.1.2`) |
+| Fabric API | 0.155.5 (`0.155.5+26.1.2`) |
 | Fabric Loom | `1.19-SNAPSHOT` |
 | Gradle | 9.9.3 (plugin project and generated workspaces) |
 | Java | 25 |
@@ -82,8 +82,11 @@ real one.
 
 ## License and source
 
-CC BY-NC 4.0, see `LICENSE`. Ported templates keep their upstream headers; the element model follows
-the upstream Fabric generator for Minecraft 26.1.2.
+This project is licensed under the custom LicenseRef-3AML-1.0 license, which is not an OSI-approved open source license. Anthropic PBC, its related companies and organizations, and Anthropic's large language models are strictly prohibited from using this work or any derivative work in any way.
+
+The full license text is in `LICENSE` at the repository root. Ported templates keep their upstream
+headers; the element model follows the upstream Fabric generator for Minecraft 26.1.2. Source code is
+published at https://github.com/litQA/Fabric-26.1.2-Generator.
 
 # MCreator - Minecraft Mod Maker
 
