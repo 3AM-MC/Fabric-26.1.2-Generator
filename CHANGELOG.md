@@ -2,6 +2,12 @@
 
 All notable changes to the Fabric 26.1.2 generator are recorded in this file.
 
+## 2026.3-1.0.10.2052-beta
+
+### Changes
+
+- Templates that carry a GPLv3 notice remain under GPLv3; all other templates, including those revised by this project, are licensed under 3AML 1.0.
+
 ## 2026.3-1.0.9.1986-beta
 
 ### Changes
