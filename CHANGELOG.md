@@ -6,6 +6,9 @@ All notable changes to the Fabric 26.1.2 generator are recorded in this file.
 
 ### Changes
 
+- Features that generate in the world now register through biome modifications, so their biome restriction lists, including biome tags, select where they generate; an empty list generates in every biome.
+- Ore blocks and plants with world generation now register through biome modifications, so their biome restriction lists and generation conditions are respected.
+- Procedures that open a GUI from a block entity now pass the block entity's item container to the menu when the block has one, so the generated GUI can show the block's inventory.
 - Templates that carry a GPLv3 notice remain under GPLv3; all other templates, including those revised by this project, are licensed under 3AML 1.0.
 
 ## 2026.3-1.0.9.1986-beta
