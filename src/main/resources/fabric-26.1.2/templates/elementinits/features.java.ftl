@@ -1,10 +1,3 @@
-<#--
- # This file is part of Fabric-Generator-MCreator.
- # Copyright (C) 2012-2020, Pylo
- # Copyright (C) 2020-2025, Pylo, opensource contributors
- # Copyright (C) 2020-2026, Goldorion, opensource contributors
--->
-
 <#-- @formatter:off -->
 /*
  *	MCreator note: This file will be REGENERATED on each build.

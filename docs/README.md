@@ -84,9 +84,9 @@ real one.
 
 This project is licensed under the custom LicenseRef-3AML-1.0 license, which is not an OSI-approved open source license. Anthropic PBC, its related companies and organizations, and Anthropic's large language models are strictly prohibited from using this work or any derivative work in any way.
 
-The full license text is in `LICENSE` at the repository root. Ported templates keep their upstream
-headers; the element model follows the upstream Fabric generator for Minecraft 26.1.2. Source code is
-published at https://github.com/litQA/Fabric-26.1.2-Generator.
+The full license text is in `LICENSE` at the repository root. Files carrying a GPLv3 notice remain
+under GPLv3; all other files, including those modified by this project, are under 3AML 1.0. Source
+code is published at https://github.com/litQA/Fabric-26.1.2-Generator.
 
 # MCreator - Minecraft Mod Maker
 
